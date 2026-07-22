@@ -1,0 +1,171 @@
+"""Render the demo figures (requires matplotlib; the core library does not).
+
+    python3 demo/make_figures.py
+
+Writes PNGs to demo/figures/. Every figure is generated from the deterministic
+SYNTHETIC dataset in synthetic.py and is labelled as such.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python"))
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+
+from biomech_teleop import linalg as la               # noqa: E402
+from biomech_teleop import normative_gait as ng       # noqa: E402
+from biomech_teleop.imu_ekf import ImuEkf             # noqa: E402
+from biomech_teleop.gait import GaitPhaseEstimator    # noqa: E402
+from biomech_teleop.pose_imu_fusion import JointKalman  # noqa: E402
+
+import synthetic  # noqa: E402
+
+FIG = os.path.join(os.path.dirname(__file__), "figures")
+os.makedirs(FIG, exist_ok=True)
+INK = "#0f1e2e"
+CY = "#0e8ea6"
+AMBER = "#c8791b"
+GREY = "#9aa4ad"
+plt.rcParams.update({"font.size": 10, "axes.edgecolor": INK, "axes.labelcolor": INK,
+                     "text.color": INK, "xtick.color": INK, "ytick.color": INK,
+                     "axes.titlesize": 11, "figure.dpi": 130})
+
+
+def _capture(duration=45.0):
+    data = synthetic.generate(duration=duration)
+    dt = data["imu_dt"]
+    ekf = ImuEkf(gyro_noise=0.02, gyro_bias_noise=1e-4, accel_noise=0.4)
+    ekf.init_from_accel(data["accel"][0])
+    gait = GaitPhaseEstimator(freq_hz0=0.8)
+    kf = JointKalman(accel_noise=80.0, init_angle=data["knee_true"][0])
+    pose_idx = 0
+    cap = {"t": [], "pitch_true": [], "pitch_est": [], "bias_est": [],
+           "freq": [], "phase": [], "knee_true": [], "knee_fused": [],
+           "pose_t": [], "pose_knee": []}
+    for i, t in enumerate(data["t"]):
+        ekf.predict(data["gyro"][i], dt)
+        ekf.update_accel(data["accel"][i])
+        kf.predict(dt)
+        kf.update_rate(data["knee_rate_imu"][i], noise=0.05)
+        if pose_idx < len(data["pose_t"]) and abs(data["pose_t"][pose_idx] - t) < 0.5 * dt:
+            pk = data["pose_knee"][pose_idx]
+            if pk is not None:
+                kf.update_angle(pk, noise=math.radians(3.0))
+                cap["pose_t"].append(t)
+                cap["pose_knee"].append(math.degrees(pk))
+            pose_idx += 1
+        gait.update(kf.angle, dt)
+        cap["t"].append(t)
+        cap["pitch_true"].append(math.degrees(data["thigh_pitch_true"][i]))
+        cap["pitch_est"].append(math.degrees(ekf.euler_rpy()[1]))
+        cap["bias_est"].append(tuple(ekf.bias))
+        cap["freq"].append(gait.frequency_hz)
+        cap["phase"].append(gait.phase)
+        cap["knee_true"].append(math.degrees(data["knee_true"][i]))
+        cap["knee_fused"].append(math.degrees(kf.angle))
+    return data, cap
+
+
+def fig_ekf(data, cap):
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(7.2, 5.2), sharex=True)
+    m = [t <= 12 for t in cap["t"]]
+    t = [cap["t"][i] for i in range(len(m)) if m[i]]
+    ax1.plot(t, [cap["pitch_true"][i] for i in range(len(m)) if m[i]], color=INK, lw=2, label="true thigh pitch")
+    ax1.plot(t, [cap["pitch_est"][i] for i in range(len(m)) if m[i]], color=CY, lw=1.3, ls="--", label="MEKF estimate")
+    ax1.set_ylabel("thigh pitch (deg)")
+    ax1.legend(loc="upper right", frameon=False, fontsize=9)
+    ax1.set_title("IMU MEKF: orientation tracking & gyro-bias convergence")
+    for k, c, lab in [(0, CY, "bias x"), (1, AMBER, "bias y"), (2, GREY, "bias z")]:
+        ax2.plot(cap["t"], [b[k] for b in cap["bias_est"]], color=c, lw=1.3, label=f"{lab} est")
+        ax2.axhline(data["gyro_bias_true"][k], color=c, lw=0.8, ls=":", alpha=0.7)
+    ax2.set_ylabel("gyro bias (rad/s)")
+    ax2.set_xlabel("time (s)   -   dotted = true bias")
+    ax2.legend(loc="upper right", frameon=False, ncol=3, fontsize=8)
+    for ax in (ax1, ax2):
+        ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
+    fig.text(0.01, 0.01, "SYNTHETIC data (Perry/Winter normative gait + noise, fixed seed)",
+             fontsize=7, color=GREY)
+    fig.tight_layout(rect=[0, 0.03, 1, 1])
+    fig.savefig(os.path.join(FIG, "ekf_orientation.png")); plt.close(fig)
+
+
+def fig_gait(data, cap):
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(7.2, 5.0), sharex=True)
+    ax1.plot(cap["t"], cap["freq"], color=CY, lw=1.6, label="AFO frequency estimate")
+    ax1.axhline(data["stride_hz"], color=INK, lw=1.0, ls=":", label="true stride frequency")
+    ax1.set_ylabel("stride freq (Hz)")
+    ax1.set_title("Adaptive-frequency oscillator: online gait-phase lock")
+    ax1.legend(loc="lower right", frameon=False, fontsize=9)
+    m = [30 <= t <= 36 for t in cap["t"]]
+    ax2.plot([cap["t"][i] for i in range(len(m)) if m[i]],
+             [cap["phase"][i] for i in range(len(m)) if m[i]], color=AMBER, lw=1.4)
+    ax2.set_ylabel("gait phase [0,1)")
+    ax2.set_xlabel("time (s)")
+    for ax in (ax1, ax2):
+        ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
+    fig.text(0.01, 0.01, "SYNTHETIC data, fixed seed", fontsize=7, color=GREY)
+    fig.tight_layout(rect=[0, 0.03, 1, 1])
+    fig.savefig(os.path.join(FIG, "gait_phase.png")); plt.close(fig)
+
+
+def fig_fusion(data, cap):
+    fig, ax = plt.subplots(figsize=(7.2, 3.8))
+    lo, hi = 20.0, 26.0
+    m = [lo <= t <= hi for t in cap["t"]]
+    ax.plot([cap["t"][i] for i in range(len(m)) if m[i]],
+            [cap["knee_true"][i] for i in range(len(m)) if m[i]],
+            color=INK, lw=2, label="true knee flexion", zorder=3)
+    ax.plot([cap["t"][i] for i in range(len(m)) if m[i]],
+            [cap["knee_fused"][i] for i in range(len(m)) if m[i]],
+            color=CY, lw=1.4, ls="--", label="pose+IMU fused", zorder=4)
+    pm = [lo <= t <= hi for t in cap["pose_t"]]
+    ax.scatter([cap["pose_t"][i] for i in range(len(pm)) if pm[i]],
+               [cap["pose_knee"][i] for i in range(len(pm)) if pm[i]],
+               s=14, color=AMBER, alpha=0.7, label="markerless pose samples", zorder=2)
+    ax.set_ylabel("knee flexion (deg)"); ax.set_xlabel("time (s)")
+    ax.set_title("Pose + IMU fusion: noisy low-rate angle + high-rate rate -> smooth track")
+    ax.legend(loc="upper right", frameon=False, fontsize=9)
+    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
+    fig.text(0.01, 0.01, "SYNTHETIC data, fixed seed", fontsize=7, color=GREY)
+    fig.tight_layout(rect=[0, 0.03, 1, 1])
+    fig.savefig(os.path.join(FIG, "fusion_knee.png")); plt.close(fig)
+
+
+def fig_normative():
+    fig, ax = plt.subplots(figsize=(7.2, 4.0))
+    xs = [i / 100.0 for i in range(101)]
+    for joint, c in [("hip", CY), ("knee", INK), ("ankle", AMBER)]:
+        mean = [ng.sample(joint, p) for p in xs]
+        band = [ng.sample_band(joint, p)[1] for p in xs]
+        ax.plot([p * 100 for p in xs], mean, color=c, lw=1.8, label=joint)
+        ax.fill_between([p * 100 for p in xs],
+                        [mean[i] - band[i] for i in range(len(xs))],
+                        [mean[i] + band[i] for i in range(len(xs))],
+                        color=c, alpha=0.12)
+    ax.axvline(ng.GAIT_TOE_OFF * 100, color=GREY, lw=0.8, ls=":")
+    ax.text(ng.GAIT_TOE_OFF * 100 + 1.2, ax.get_ylim()[0] + 4, "toe-off", fontsize=8, color=GREY)
+    ax.set_xlabel("% gait cycle (heel strike -> heel strike)")
+    ax.set_ylabel("flexion / dorsiflexion (deg)")
+    ax.set_title("Normative sagittal gait kinematics (mean ± 1 SD)")
+    ax.legend(loc="upper center", frameon=False, ncol=3, fontsize=9)
+    ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
+    fig.text(0.01, 0.01, ng.CITATION, fontsize=7, color=GREY)
+    fig.tight_layout(rect=[0, 0.03, 1, 1])
+    fig.savefig(os.path.join(FIG, "normative_gait.png")); plt.close(fig)
+
+
+if __name__ == "__main__":
+    data, cap = _capture()
+    fig_ekf(data, cap)
+    fig_gait(data, cap)
+    fig_fusion(data, cap)
+    fig_normative()
+    print("wrote figures to", FIG)
+    for f in sorted(os.listdir(FIG)):
+        print("  ", f)

@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://relaxng.org/ns/structure/1.0"?>
+<package format="3">
+  <name>biomech_teleop_ros</name>
+  <version>0.1.0</version>
+  <description>
+    ROS 2 nodes wrapping the biomech-teleop core: an IMU orientation EKF, a
+    pose+IMU joint-angle fusion filter, an adaptive gait-phase estimator, and a
+    pose-to-humanoid retargeter. Uses only standard message types, so the
+    package builds without message generation.
+  </description>
+  <maintainer email="jim4226@miami.edu">Jaron Mohammed</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+
+  <test_depend>ament_copyright</test_depend>
+  <test_depend>ament_flake8</test_depend>
+  <test_depend>ament_pep257</test_depend>
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

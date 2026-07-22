@@ -1,0 +1,41 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "biomech-teleop: biomechanics-grounded humanoid motion transfer"
+authors:
+  - family-names: Mohammed
+    given-names: Jaron
+version: 0.1.0
+date-released: 2026-07-22
+license: MIT
+repository-code: "https://github.com/jim4226/biomech-teleop"
+keywords:
+  - robotics
+  - humanoid teleoperation
+  - sensor fusion
+  - Kalman filter
+  - inverse kinematics
+  - gait analysis
+  - markerless motion capture
+references:
+  - type: article
+    authors:
+      - family-names: Righetti
+        given-names: Ludovic
+      - family-names: Buchli
+        given-names: Jonas
+      - family-names: Ijspeert
+        given-names: Auke Jan
+    title: "Dynamic Hebbian learning in adaptive frequency oscillators"
+    journal: "Physica D: Nonlinear Phenomena"
+    volume: 216
+    issue: 2
+    year: 2006
+  - type: book
+    authors:
+      - family-names: Winter
+        given-names: David A.
+    title: "Biomechanics and Motor Control of Human Movement"
+    edition: "4th"
+    publisher:
+      name: "Wiley"
+    year: 2009
