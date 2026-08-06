@@ -66,10 +66,10 @@ the library itself does not).
 ## Quickstart
 
 ```bash
-# Python core — zero dependencies, zero install
-cd python
-python3 -m unittest discover -s tests -v      # 50 tests
-cd .. && python3 demo/run_pipeline.py         # end-to-end metrics
+# Python core — zero runtime dependencies
+python3 -m pip install -e .                       # run from the repository root
+python3 -m unittest discover -s python/tests -v  # 50 tests
+python3 demo/run_pipeline.py                      # end-to-end metrics
 
 # C++ core — header-only, no Eigen
 cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
