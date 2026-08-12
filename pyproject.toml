@@ -26,6 +26,14 @@ dependencies = []
 [project.optional-dependencies]
 # Only the figure-rendering demo needs these; the library and its tests do not.
 demo = ["matplotlib>=3.5", "numpy>=1.21"]
+# Named extra for the measured-data benchmark. It is intentionally empty: the
+# v1 strict CSV path uses the standard library, preserving a zero-dependency
+# install while leaving a stable extras hook for future plotting adapters.
+physionet = []
+
+[project.scripts]
+biomech-physionet-gait = "biomech_teleop.cli.physionet_benchmark:main"
+biomech-physionet-cohort = "biomech_teleop.cli.physionet_cohort:main"
 
 [project.urls]
 Homepage = "https://github.com/jim4226/biomech-teleop"

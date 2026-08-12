@@ -63,12 +63,61 @@ the library itself does not).
 
 ---
 
+## Measured-data evaluation (PhysioNet, plan 1.1.0)
+
+The repository also contains a prespecified analysis plan and completed
+measured-data evaluation using the PhysioNet multimodal gait dataset. It asks
+whether the existing causal oscillator can estimate cadence and
+force-plate-calibrated gait phase from the exact Xsens `Right Knee
+Flexion/Extension` channel in unseen participants. The design holds subjects
+out across five folds and covers 54 healthy adults at three treadmill speeds
+(162 expected trials).
+
+This plan is **not externally preregistered**. Version 1.1.0 was frozen before
+the full-cohort run, after schema and diagnostic preflight checks on ten
+disclosed trials: `S1_0.5`, `S1_0.75`, `S1_1`, `S10_0.5`, `S10_0.75`, `S10_1`,
+`S35_0.75`, `S59_0.5`, `S59_0.75`, and `S59_1`. Those checks did not include
+fold-level parameter selection or a full-cohort aggregate.
+
+| Prespecified outcome | Point estimate (participant-bootstrap 95% CI) | Target | Result |
+|---|---:|---:|---|
+| Cadence MAE | **1.090** [0.992, 1.187] steps/min | < 5 | Pass |
+| Force-calibrated circular phase MAE | **4.339** [4.051, 4.701]% cycle | < 10% | Pass |
+| Trial QC pass rate | **158/162 = 97.53%** [95.06%, 99.38%] | >= 90% | Pass |
+
+All three prespecified point-estimate targets passed. The optional secondary
+event results were 24.68 ms force-calibrated foot-contact timing MAE and 0.969
+F1 at 100 ms. Four trials failed explicit QC (three implausible stride
+intervals and one insufficient-calibration-events failure); performance metrics
+therefore use the 158 passing trials and are conditional on trial QC, while the
+QC rate retains all 162 expected trials. See the
+[public aggregate artifact](benchmarks/physionet_gait/results_v1.1.0.json) for
+confidence intervals, per-speed results, and the exact aggregation semantics.
+
+The final plan uses Xsens `Frame` values as the 60-Hz clock, derives vertical-GRF
+**foot-contact onsets** without claiming anatomical heel-first events, calibrates
+phase only on seconds 5-10, and scores seconds 10-50. A calibration is rejected
+when its circular resultant length is below 0.5; this phase-concentration guard
+prevents a dispersed calibration from defining an arbitrary offset and is part
+of the disclosed version 1.1 amendment. Timing and F1 are explicitly
+force-calibrated and use one-to-one matching that first maximizes match count,
+then minimizes total timing error.
+
+Before producing metrics, the cohort runner verified the pinned official
+checksum manifest, the IMU archive, all 162 extracted cohort joint-angle files
+against their archive members, and all 162 force-plate inputs. Only aggregate
+results, QC counts, and confidence intervals are publicly released. See the
+[full plan](docs/physionet-gait.md), [benchmark artifacts](benchmarks/physionet_gait/),
+and [data boundary](THIRD_PARTY_DATA.md).
+
+---
+
 ## Quickstart
 
 ```bash
 # Python core — zero runtime dependencies
 python3 -m pip install -e .                       # run from the repository root
-python3 -m unittest discover -s python/tests -v  # 50 tests
+python3 -m unittest discover -s python/tests -v  # full Python test suite
 python3 demo/run_pipeline.py                      # end-to-end metrics
 
 # C++ core — header-only, no Eigen
@@ -121,8 +170,9 @@ and `gait`. The ROS 2 nodes (`ros2/`) wrap them — see [`ros2/README.md`](ros2/
 
 ## Design notes & honesty
 
-- **Everything is tested against synthetic ground truth**, so the numbers above
-  are checked, not asserted. See `python/tests/` and `cpp/tests/`.
+- **Everything is tested against synthetic ground truth**, and the headline
+  values above are regression-asserted at their displayed precision. See
+  `python/tests/test_demo_regression.py` and `cpp/tests/`.
 - **Synthetic data is labeled synthetic.** The demo generates its signals from
   published *normative* gait descriptors (Perry & Burnfield 2010; Winter 2009)
   plus noise — it is not measured from any subject, and every figure says so.

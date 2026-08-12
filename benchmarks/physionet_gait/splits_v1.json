@@ -1,0 +1,23 @@
+{
+  "split_version": "1.0.0",
+  "status": "frozen_before_full_cohort_run",
+  "design": "five_fold_subject_held_out_cross_validation",
+  "generation": {
+    "source_subjects": "S1 through S59 after excluding S2, S3, S8, S24, and S45",
+    "seed": 4226,
+    "method": "Python random.Random(seed).shuffle followed by round-robin assignment ids[index::5]",
+    "note": "The explicit assignments below are authoritative even if a future runtime implements shuffle differently."
+  },
+  "speeds_m_s_per_subject": [0.5, 0.75, 1.0],
+  "excluded_subject_ids": ["S2", "S3", "S8", "S24", "S45"],
+  "folds": {
+    "fold0": ["S26", "S23", "S18", "S58", "S27", "S29", "S36", "S34", "S20", "S21", "S44"],
+    "fold1": ["S15", "S5", "S52", "S49", "S46", "S40", "S25", "S37", "S6", "S41", "S53"],
+    "fold2": ["S55", "S59", "S42", "S9", "S19", "S30", "S39", "S38", "S48", "S28", "S56"],
+    "fold3": ["S51", "S47", "S1", "S10", "S7", "S54", "S17", "S13", "S22", "S16", "S12"],
+    "fold4": ["S57", "S32", "S4", "S33", "S43", "S35", "S14", "S31", "S50", "S11"]
+  },
+  "subject_count": 54,
+  "trial_count": 162,
+  "leakage_rule": "Every trial and speed for a subject must remain in that subject's outer fold."
+}

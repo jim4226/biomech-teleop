@@ -1,0 +1,135 @@
+{
+  "analysis_plan_version": "1.1.0",
+  "status": "prespecified_before_full_cohort_run",
+  "amendment_reason": "Version 1.1 incorporates preflight findings from schema inspection and the S1_0.5 development trial before any full-cohort result: exact Xsens frame/header handling, vGRF foot-contact terminology, one-to-one event matching, calibration-stability QC, and a 50 s scoring end that all 162 paired trials cover.",
+  "development_trials_inspected": [
+    "S1_0.5",
+    "S1_0.75",
+    "S1_1",
+    "S10_0.5",
+    "S10_0.75",
+    "S10_1",
+    "S35_0.75",
+    "S59_0.5",
+    "S59_0.75",
+    "S59_1"
+  ],
+  "development_inspection_scope": "Schema, duration, event, calibration, and single-trial diagnostic checks only; no fold selection or full-cohort aggregate was run.",
+  "dataset": {
+    "slug": "multimodal-gait-dataset",
+    "version": "1.0.0",
+    "manifest": "manifest_v1.json",
+    "splits": "splits_v1.json"
+  },
+  "cohort": {
+    "require_modalities": ["imu", "force_plate"],
+    "require_all_speeds": true,
+    "speeds_m_s": [0.5, 0.75, 1.0],
+    "subject_count": 54,
+    "trials_per_subject": 3,
+    "trial_count": 162
+  },
+  "signals": {
+    "imu": {
+      "sampling_hz": 60,
+      "file_name_normalized": "jointangleszxy",
+      "frame_header_normalized": "frame",
+      "channel_header_normalized": "rightkneeflexionextension",
+      "source_units": "degrees",
+      "estimator_units": "radians",
+      "time_policy": "strict_integer_frame_minus_first_frame_over_60"
+    },
+    "force_plate": {
+      "sampling_hz": 1000,
+      "left_vertical_force_channel": "1:Fz",
+      "right_vertical_force_channel": "2:Fz",
+      "required_total_named_columns": 22,
+      "time_policy": "use_monotonic_1000_hz_timestamp_else_sample_index_over_1000"
+    }
+  },
+  "force_event_detection": {
+    "event_name": "vertical_grf_foot_contact_onset",
+    "filter": "forward_reverse_second_order_butterworth_lowpass",
+    "lowpass_hz": 20.0,
+    "load_quantile": 0.95,
+    "contact_on_fraction_of_load": 0.1,
+    "contact_off_fraction_of_load": 0.05,
+    "minimum_contact_s": 0.2,
+    "minimum_swing_s": 0.2,
+    "refractory_s": 0.5,
+    "timestamp_policy": "first_upward_contact_on_threshold_crossing_after_sustained_contact_confirmation",
+    "phase_definition": "right_foot_contact_to_next_right_foot_contact"
+  },
+  "timing": {
+    "calibration_start_s": 5.0,
+    "calibration_end_s": 10.0,
+    "evaluation_start_s": 10.0,
+    "evaluation_end_s": 50.0,
+    "minimum_calibration_resultant_length": 0.5,
+    "max_kinematics_gap_s": 0.25,
+    "phase_calibration": "circular_mean_of_estimated_phase_at_right_foot_contacts",
+    "cross_modal_sync": "force_plate_manual_near_sync; one calibration-window phase offset absorbs constant start offset",
+    "forbidden_alignment": "no offset fitting or drift correction on the scored interval"
+  },
+  "estimator": {
+    "class": "biomech_teleop.gait.GaitPhaseEstimator",
+    "fixed_parameters": {
+      "gamma": 8.0,
+      "mu": 1.0,
+      "coupling": 3.0,
+      "integration_substeps": 4
+    },
+    "parameter_grid": {
+      "freq_hz0": [0.7, 0.9, 1.1],
+      "dc_tau_s": [0.5, 1.0, 2.0]
+    },
+    "selection_data": "outer_fold_training_subjects_only",
+    "selection_eligibility": "compare_on_common_passing_training_trials; disqualify_parameter_specific_failures",
+    "selection_objective": [
+      "minimize_participant_macro_cadence_mae_spm",
+      "break_ties_with_participant_macro_calibrated_circular_phase_mae_percent_cycle"
+    ]
+  },
+  "evaluation": {
+    "design": "frozen_five_fold_subject_held_out_cross_validation",
+    "grouping_unit": "subject",
+    "aggregation_order": ["trials_to_subject", "subjects_to_outer_fold", "outer_folds_to_summary"],
+    "primary_metric": "cadence_mae_spm",
+    "secondary_metrics": [
+      "calibrated_circular_phase_mae_percent_cycle",
+      "calibrated_circular_phase_p95_percent_cycle",
+      "force_calibrated_foot_contact_timing_mae_ms",
+      "force_calibrated_foot_contact_event_f1_at_100ms",
+      "trial_qc_pass_rate"
+    ],
+    "event_match": "maximize_cardinality_then_minimize_total_absolute_error",
+    "event_match_tolerance_s": 0.1,
+    "report_by_speed": true,
+    "bootstrap": {
+      "unit": "subject",
+      "resamples": 10000,
+      "confidence_level": 0.95,
+      "seed": 4226
+    }
+  },
+  "quality_control": {
+    "required_end_s": 50.0,
+    "minimum_right_foot_contacts_in_scored_interval": 5,
+    "plausible_stride_interval_s": [0.6, 2.0],
+    "require_finite_signals": true,
+    "require_unambiguous_exact_named_channels": true,
+    "report_all_exclusions": true
+  },
+  "prespecified_targets": {
+    "cadence_mae_spm_less_than": 5.0,
+    "calibrated_circular_phase_mae_percent_cycle_less_than": 10.0,
+    "trial_qc_pass_rate_at_least": 0.9,
+    "status": "targets_only_not_achieved_results"
+  },
+  "claims_boundary": [
+    "This plan was frozen before the full-cohort run but was not externally preregistered.",
+    "This evaluates gait phase and cadence, not the full teleoperation stack.",
+    "Phase, event timing, and event F1 are force-plate-calibrated, not hardware-synchronized or calibration-free.",
+    "Healthy-young-adult data do not establish patient or clinical performance."
+  ]
+}

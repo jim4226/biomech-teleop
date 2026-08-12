@@ -39,3 +39,36 @@ jobs:
         run: ctest --test-dir cpp/build --output-on-failure
       - name: Demo
         run: ./cpp/build/biomech_demo
+
+  package-smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.11"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install the built package without optional dependencies
+        run: python -m pip install --no-deps .
+      - name: Smoke-test installed imports and CLI metadata
+        run: |
+          python -c "import biomech_teleop; import biomech_teleop.datasets.physionet_gait; import biomech_teleop.evaluation.physionet_gait"
+          biomech-physionet-gait --help
+          biomech-physionet-cohort --help
+          if biomech-physionet-cohort unused 2>cohort.err; then exit 1; fi
+          grep -q -- "--config" cohort.err
+
+  physionet-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+      # These tests generate tiny deterministic CSV files under a temporary
+      # directory. They do not make network requests or read real subject data.
+      - name: Run PhysioNet schema and benchmark contract tests
+        working-directory: python
+        run: python -m unittest discover -s tests -p "test_physionet_*.py" -v

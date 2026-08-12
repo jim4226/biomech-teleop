@@ -1,0 +1,200 @@
+{
+  "schema_version": "1.0.0",
+  "analysis_plan_version": "1.1.0",
+  "split_version": "1.0.0",
+  "execution_scope": "frozen_subject_held_out_cohort",
+  "protocol_status": "canonical_plan_code_and_inputs_verified",
+  "run_status": "completed_with_four_qc_failures",
+  "target_status": "all_prespecified_point_estimate_targets_passed",
+  "full_local_artifact": {
+    "sha256": "fa6ee9dc12114b24db4f1d5d14dc3ffb42a73a68341cefa63e6559f00726431c",
+    "publication_status": "local_only_not_committed"
+  },
+  "cohort": {
+    "healthy_adult_subject_count": 54,
+    "speeds_m_s": [0.5, 0.75, 1.0],
+    "expected_trial_count": 162,
+    "passed_trial_count": 158,
+    "failed_trial_count": 4
+  },
+  "estimand": {
+    "aggregation": "trial_metrics_to_subject_then_subject_macro_across_held_out_folds",
+    "performance_missing_data_policy": "available_case_conditional_on_trial_qc",
+    "overall_contributing_subject_count": 54,
+    "overall_successful_trial_count": 158,
+    "phase_p95_definition": "participant_macro_mean_of_trial_level_95th_percentile_absolute_circular_phase_error",
+    "event_metrics": "force_calibrated_one_to_one_matches_within_100_ms"
+  },
+  "uncertainty": {
+    "method": "percentile_participant_bootstrap",
+    "confidence_level": 0.95,
+    "resamples": 10000,
+    "seed": 4226,
+    "intervals_are": "marginal_and_conditional_on_the_fixed_folds_and_selected_parameters",
+    "selection_repeated_within_bootstrap": false,
+    "decision_rule": "prespecified_targets_are_assessed_on_point_estimates; intervals_are_descriptive",
+    "boundary_warning": "A degenerate bootstrap interval at 54 of 54 passing trials does not imply zero population uncertainty."
+  },
+  "quality_control": {
+    "overall": {
+      "passed": 158,
+      "failed": 4,
+      "denominator": 162,
+      "rate": 0.9753086419753086,
+      "ci_95": [0.9506172839506172, 0.9938271604938272],
+      "failure_counts": {
+        "implausible_stride_interval": 3,
+        "insufficient_calibration_events": 1
+      }
+    },
+    "by_speed": {
+      "0.5": {
+        "passed": 51,
+        "failed": 3,
+        "denominator": 54,
+        "rate": 0.9444444444444444,
+        "ci_95": [0.8703703703703703, 1.0],
+        "failure_counts": {
+          "implausible_stride_interval": 2,
+          "insufficient_calibration_events": 1
+        }
+      },
+      "0.75": {
+        "passed": 53,
+        "failed": 1,
+        "denominator": 54,
+        "rate": 0.9814814814814815,
+        "ci_95": [0.9444444444444444, 1.0],
+        "failure_counts": {
+          "implausible_stride_interval": 1
+        }
+      },
+      "1.0": {
+        "passed": 54,
+        "failed": 0,
+        "denominator": 54,
+        "rate": 1.0,
+        "ci_95": [1.0, 1.0],
+        "failure_counts": {},
+        "ci_warning": "Degenerate fixed-sample percentile bootstrap boundary; not zero population uncertainty."
+      }
+    }
+  },
+  "metrics": {
+    "overall": {
+      "contributing_subject_count": 54,
+      "successful_trial_count": 158,
+      "cadence_mae_spm": {
+        "point": 1.0896422320414603,
+        "ci_95": [0.991924505273257, 1.1872233495731572]
+      },
+      "calibrated_circular_phase_mae_percent_cycle": {
+        "point": 4.339318722452442,
+        "ci_95": [4.051050767188446, 4.700623712565111]
+      },
+      "participant_macro_mean_trial_phase_p95_percent_cycle": {
+        "point": 9.659412207587854,
+        "ci_95": [9.065589481270036, 10.367190063440347]
+      },
+      "force_calibrated_foot_contact_timing_mae_ms": {
+        "point": 24.678071315698666,
+        "ci_95": [22.62821864874587, 27.01365312496452]
+      },
+      "force_calibrated_foot_contact_event_f1_at_100ms": {
+        "point": 0.9689638098362442,
+        "ci_95": [0.9400515652849738, 0.9893710967058088]
+      }
+    },
+    "by_speed": {
+      "0.5": {
+        "contributing_subject_count": 51,
+        "successful_trial_count": 51,
+        "cadence_mae_spm": {"point": 0.9814267681541601, "ci_95": [0.8242907978872004, 1.1422473448303225]},
+        "calibrated_circular_phase_mae_percent_cycle": {"point": 4.820645131140731, "ci_95": [4.461330787265693, 5.245153141008577]},
+        "participant_macro_mean_trial_phase_p95_percent_cycle": {"point": 11.151789683619215, "ci_95": [10.347594394663407, 12.081959535680749]},
+        "force_calibrated_foot_contact_timing_mae_ms": {"point": 31.258589330822005, "ci_95": [28.33697712347042, 34.36059480290405]},
+        "force_calibrated_foot_contact_event_f1_at_100ms": {"point": 0.9503090719633254, "ci_95": [0.9107251104085395, 0.9799605402015354]}
+      },
+      "0.75": {
+        "contributing_subject_count": 53,
+        "successful_trial_count": 53,
+        "cadence_mae_spm": {"point": 1.1456146060436538, "ci_95": [1.0317070638648729, 1.259559911700939]},
+        "calibrated_circular_phase_mae_percent_cycle": {"point": 4.226152013604065, "ci_95": [3.873710842305392, 4.648284621981674]},
+        "participant_macro_mean_trial_phase_p95_percent_cycle": {"point": 9.282175348548062, "ci_95": [8.584952340170888, 10.093813953828514]},
+        "force_calibrated_foot_contact_timing_mae_ms": {"point": 24.617948972550863, "ci_95": [21.668297419192204, 27.854932377345524]},
+        "force_calibrated_foot_contact_event_f1_at_100ms": {"point": 0.9743648862265722, "ci_95": [0.9451020632743612, 0.99487462181109]}
+      },
+      "1.0": {
+        "contributing_subject_count": 54,
+        "successful_trial_count": 54,
+        "cadence_mae_spm": {"point": 1.109814302115382, "ci_95": [1.0065672295174186, 1.2103008382287441]},
+        "calibrated_circular_phase_mae_percent_cycle": {"point": 4.0096846381230815, "ci_95": [3.6868145699325274, 4.421491296297354]},
+        "participant_macro_mean_trial_phase_p95_percent_cycle": {"point": 8.652738097910989, "ci_95": [7.974474406944655, 9.47125928295374]},
+        "force_calibrated_foot_contact_timing_mae_ms": {"point": 18.613092125866135, "ci_95": [16.470844800088752, 21.109798422846048]},
+        "force_calibrated_foot_contact_event_f1_at_100ms": {"point": 0.9804118784386399, "ci_95": [0.9526193586152936, 0.9978911947661947]}
+      }
+    }
+  },
+  "target_assessment": [
+    {
+      "metric": "cadence_mae_spm",
+      "operator": "less_than",
+      "threshold": 5.0,
+      "point": 1.0896422320414603,
+      "pass": true,
+      "decision_basis": "point_estimate"
+    },
+    {
+      "metric": "calibrated_circular_phase_mae_percent_cycle",
+      "operator": "less_than",
+      "threshold": 10.0,
+      "point": 4.339318722452442,
+      "pass": true,
+      "decision_basis": "point_estimate"
+    },
+    {
+      "metric": "trial_qc_pass_rate",
+      "operator": "at_least",
+      "threshold": 0.9,
+      "point": 0.9753086419753086,
+      "pass": true,
+      "decision_basis": "point_estimate"
+    }
+  ],
+  "parameter_selection": [
+    {"fold": "fold0", "training_subject_count": 43, "test_subject_count": 11, "common_objective_trial_count": 125, "eligible_candidate_count": 6, "grid_size": 9, "selected_grid_index": 0, "selected_parameters": {"freq_hz0": 0.7, "dc_tau": 0.5}, "held_out_passed": 32, "held_out_expected": 33},
+    {"fold": "fold1", "training_subject_count": 43, "test_subject_count": 11, "common_objective_trial_count": 124, "eligible_candidate_count": 6, "grid_size": 9, "selected_grid_index": 2, "selected_parameters": {"freq_hz0": 0.7, "dc_tau": 2.0}, "held_out_passed": 33, "held_out_expected": 33},
+    {"fold": "fold2", "training_subject_count": 43, "test_subject_count": 11, "common_objective_trial_count": 126, "eligible_candidate_count": 9, "grid_size": 9, "selected_grid_index": 2, "selected_parameters": {"freq_hz0": 0.7, "dc_tau": 2.0}, "held_out_passed": 32, "held_out_expected": 33},
+    {"fold": "fold3", "training_subject_count": 43, "test_subject_count": 11, "common_objective_trial_count": 125, "eligible_candidate_count": 6, "grid_size": 9, "selected_grid_index": 2, "selected_parameters": {"freq_hz0": 0.7, "dc_tau": 2.0}, "held_out_passed": 32, "held_out_expected": 33},
+    {"fold": "fold4", "training_subject_count": 44, "test_subject_count": 10, "common_objective_trial_count": 128, "eligible_candidate_count": 6, "grid_size": 9, "selected_grid_index": 2, "selected_parameters": {"freq_hz0": 0.7, "dc_tau": 2.0}, "held_out_passed": 29, "held_out_expected": 30}
+  ],
+  "protocol_integrity": {
+    "config_canonical_sha256": "bc0cbe7cd9360f11cb39d48a52cbade84ddc1cf2c8163a9452df07f89523bb4a",
+    "splits_canonical_sha256": "a4c6e5874f6f4c208c09a897e3ebb0d04665ef008ad317655df52e928e3d79c6",
+    "dataset_manifest_canonical_sha256": "bb1946957a7b7906e47736f9314848b6d3a88f0df0e5adfefd42d38223b42de6",
+    "cohort_runner_sha256": "df411cf17fa12b6fe4d6084f33b40850fad5df758b2f9a3cf34b3f7ccfd38ae7",
+    "dataset_reader_sha256": "2e1e07eb84737182af24691062756670fe7aedacdd8a77a97fe0980cdcf5ced3",
+    "single_trial_evaluator_sha256": "bb319bbbca2b87a6201b3cec9b41c965096448bf19b8ed595bef2b229ef7c637",
+    "gait_estimator_sha256": "d09e4575933f3b0ef7239613f551f6c9f976ca62e215e7eb311cf4361ae61262"
+  },
+  "input_integrity": {
+    "status": "verified",
+    "official_checksum_manifest_sha256": "d2e302605b86e264bb7b0d710c7e19214cd5bf487d2f1c70170f9fae4961c147",
+    "imu_archive_verified_count": 1,
+    "extracted_imu_joint_files_verified_count": 162,
+    "force_plate_files_verified_count": 162,
+    "verified_file_count": 325
+  },
+  "claims_boundary": [
+    "The plan was frozen before the full-cohort run but was not externally preregistered; ten disclosed trials informed version 1.1.0 preflight amendments.",
+    "Performance metrics are available-case and conditional on trial QC; QC rate retains all 162 expected trials in its denominator.",
+    "Phase, contact timing, and event F1 are force-calibrated, not hardware-synchronized or calibration-free.",
+    "The cohort contains healthy adults and cannot establish clinical, patient, safety, or full teleoperation-stack performance."
+  ],
+  "privacy": {
+    "raw_or_sample_level_data_included": false,
+    "participant_identifiers_included": false,
+    "participant_or_trial_level_metrics_included": false,
+    "paths_filenames_or_free_text_failures_included": false
+  }
+}

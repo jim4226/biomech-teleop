@@ -13,6 +13,34 @@ build/
 # Generated demo data (reproducible via `make demo`)
 demo/data/*.csv
 
+# PhysioNet recordings are multi-gigabyte external data. Keep raw/extracted
+# files and subject-level outputs local; only reviewed aggregate benchmark
+# summaries belong in version control.
+data/physionet/
+physionet-data/
+/Dataset/
+benchmarks/physionet_gait/data/
+benchmarks/physionet_gait/results/local/
+
+# Defense in depth for sensitive metadata, raw recordings/archives, and
+# participant-level benchmark output regardless of the directory chosen.
+**/subject-info.csv
+**/subject_info.csv
+**/IMU.tar.gz
+**/*.edf
+**/FP_S*.csv
+**/IMU_S*/
+**/Dataset/
+**/EEG_S*.csv
+**/EMG_S*.csv
+**/S*_raw.csv
+**/EEG.zip
+**/EMG.zip
+**/EEG.tar.gz
+**/EMG.tar.gz
+benchmarks/physionet_gait/results/S*.json
+benchmarks/physionet_gait/results/subject*/
+
 # OS / editor
 .DS_Store
 *.swp
