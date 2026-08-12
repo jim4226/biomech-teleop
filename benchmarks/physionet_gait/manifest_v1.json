@@ -1,0 +1,143 @@
+{
+  "manifest_version": "1.0.0",
+  "dataset": {
+    "title": "A multimodal gait dataset of brain activity, muscle activity, kinematics and ground forces in young adults",
+    "physionet_slug": "multimodal-gait-dataset",
+    "version": "1.0.0",
+    "published": "2026-04-30",
+    "doi": "10.13026/r0ea-7161",
+    "landing_page": "https://physionet.org/content/multimodal-gait-dataset/1.0.0/",
+    "file_base_url": "https://physionet.org/files/multimodal-gait-dataset/1.0.0/",
+    "access": "open",
+    "license": {
+      "spdx": "CC-BY-4.0",
+      "url": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "published_total_uncompressed_size": "6.5 GB",
+    "published_zip_size": "4.5 GB"
+  },
+  "participants_and_trials": {
+    "participant_count": 59,
+    "male_count": 22,
+    "female_count": 37,
+    "mean_age_years": 24,
+    "age_sd_years": 5,
+    "population": "healthy adults without self-reported neurological, musculoskeletal, or cardiovascular disorders",
+    "speeds_m_s": [0.5, 0.75, 1.0],
+    "recorded_steady_state_duration_s_per_speed": 60
+  },
+  "modalities": {
+    "eeg": {
+      "included_in_benchmark_v1": false,
+      "sampling_hz": 300,
+      "sensor_count": 19,
+      "formats": ["csv", "edf"],
+      "file_count_per_format": 177,
+      "missing_trials": [],
+      "notes": "Raw, unfiltered recordings also include A1/A2, three unused auxiliary channels, a trigger, and acquisition diagnostics. Walking EEG is motion-artifact-prone."
+    },
+    "emg": {
+      "included_in_benchmark_v1": false,
+      "sensor_count": 12,
+      "format": "csv",
+      "file_count": 169,
+      "representation": "mean_absolute_value_volts_not_raw_emg",
+      "sampling_hz_officially_specified": null,
+      "sample_file_timestamp_implied_hz_approx": 16.05,
+      "missing_trials": [
+        "S3_0.75",
+        "S3_1",
+        "S8_0.5",
+        "S11_1",
+        "S43_1",
+        "S50_0.5",
+        "S50_0.75",
+        "S50_1"
+      ]
+    },
+    "imu": {
+      "included_in_benchmark_v1": true,
+      "system": "Xsens MVN Awinda",
+      "sensor_count": 17,
+      "sampling_hz": 60,
+      "archive_path": "Dataset/IMU_Data/IMU.tar.gz",
+      "archive_published_size": "3.7 GB",
+      "trial_folder_count": 170,
+      "csv_files_per_trial_folder": 18,
+      "trial_folder_pattern": "IMU_S[subjectID]_[speed]",
+      "missing_trials": [
+        "S2_0.75",
+        "S2_1",
+        "S3_0.75",
+        "S3_1",
+        "S24_0.5",
+        "S24_0.75",
+        "S24_1"
+      ],
+      "benchmark_signal": "right knee Z-axis flexion/extension from Joint Angles ZXY"
+    },
+    "force_plate": {
+      "included_in_benchmark_v1": true,
+      "system": "Bertec split-belt instrumented treadmill",
+      "sampling_hz": 1000,
+      "format": "csv",
+      "file_count": 173,
+      "file_pattern": "Dataset/FP_Data/FP_S[subjectID]_[speed].csv",
+      "missing_trials": ["S3_0.75", "S3_1", "S8_0.75", "S45_1"],
+      "actual_total_named_columns": 22,
+      "columns_per_plate": [
+        "Timestamp",
+        "Sync",
+        "Aux",
+        "Fx",
+        "Fy",
+        "Fz",
+        "Mx",
+        "My",
+        "Mz",
+        "COPx",
+        "COPy"
+      ],
+      "left_prefix": "1:",
+      "right_prefix": "2:",
+      "benchmark_reference_channels": ["1:Fz", "2:Fz"]
+    }
+  },
+  "benchmark_cohort": {
+    "policy": "paired IMU and force-plate trials at all three speeds",
+    "subject_count": 54,
+    "trial_count": 162,
+    "included_subject_ids_source": "splits_v1.json",
+    "excluded_subjects": {
+      "S2": "IMU missing at 0.75 and 1.0 m/s",
+      "S3": "IMU and force plate missing at 0.75 and 1.0 m/s",
+      "S8": "force plate missing at 0.75 m/s",
+      "S24": "IMU missing at all three speeds",
+      "S45": "force plate missing at 1.0 m/s"
+    }
+  },
+  "integrity": {
+    "official_sha256_manifest": "https://physionet.org/content/multimodal-gait-dataset/1.0.0/SHA256SUMS.txt",
+    "official_sha256_manifest_sha256": "d2e302605b86e264bb7b0d710c7e19214cd5bf487d2f1c70170f9fae4961c147",
+    "imu_tar_gz_sha256": "70ebdfee244c78c5726ec99be7864b99629c0b1eb02a66a558a625fd095b06b2",
+    "verification_required_before_extraction_or_analysis": true
+  },
+  "sensitive_metadata": {
+    "excluded_path": "Dataset/subject-info.csv",
+    "reason": "The published file contains exact dates of birth; the benchmark does not need demographic metadata.",
+    "policy": "Do not copy, commit, cache into derived artifacts, or use this file. Parse subject IDs from sensor filenames.",
+    "raw_or_participant_level_data_committed": false
+  },
+  "known_caveats": [
+    "One bundled force-plate README describes 12 columns, while actual CSV headers contain 22 named columns. Load by exact names, never positions.",
+    "A reviewed force-plate sample has non-informative Timestamp, Sync, and Aux values in its displayed rows. Validate monotonicity per file and fall back to sample_index / 1000.",
+    "EEG, EMG, and IMU were trigger-synchronized; force-plate recording was manually initiated near-synchronously and was not hardware-triggered.",
+    "EMG is released as low-rate mean-absolute-value features, not raw EMG.",
+    "The population is healthy and young; the dataset cannot establish patient or clinical performance."
+  ],
+  "citation": {
+    "dataset": "Katmah, R., AlShehhi, A., Kosaji, D., Al-Rahmani, N., Abdullah, M., Hulleck, A. A. V., & Khalaf, K. (2026). A multimodal gait dataset of brain activity, muscle activity, kinematics and ground forces in young adults (version 1.0.0). PhysioNet. https://doi.org/10.13026/r0ea-7161",
+    "physionet_platform_note": "Also include the current standard PhysioNet citation requested on the dataset landing page."
+  },
+  "results_status": "development_trial_inspected_full_cohort_not_run"
+}
