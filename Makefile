@@ -1,7 +1,7 @@
 # biomech-teleop - common tasks. The core needs only Python 3 and a C++17
 # compiler; `make figures` additionally needs matplotlib (pip install -e .[demo]).
 
-.PHONY: all test test-py test-cpp demo figures clean
+.PHONY: all test test-py test-cpp demo figures cpp-demo clean
 
 all: test
 
@@ -25,4 +25,5 @@ cpp-demo: test-cpp
 	./cpp/build/biomech_demo
 
 clean:
-	rm -rf cpp/build python/**/__pycache__ python/**/*.pyc demo/data/*.csv
+	rm -rf cpp/build demo/data/*.csv
+	find python demo -name __pycache__ -type d -prune -exec rm -rf {} +
