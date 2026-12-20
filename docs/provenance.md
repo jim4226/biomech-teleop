@@ -9,7 +9,7 @@ any proprietary or clinical pipeline.
 
 | Element | Source | Treatment |
 |---|---|---|
-| Demo IMU, pose, and knee-rate streams | Generated in `demo/synthetic.py` from normative gait curves + additive Gaussian noise, fixed seed | **Synthetic.** Deterministic; not a sensor recording. Every figure is labeled "SYNTHETIC". |
+| Demo IMU, pose, and knee-rate streams | [Generator](../demo/synthetic.py) using normative gait curves, Gaussian noise and simulated dropouts | **Synthetic.** The knee, orientation and gait phase plots use seed `20260722`. The separate normative plot shows the reference curves. |
 | Normative sagittal gait curves (hip/knee/ankle, mean ± 1 SD) | Perry & Burnfield, *Gait Analysis*, 2nd ed. (SLACK, 2010); Winter, *Biomechanics and Motor Control of Human Movement*, 4th ed. (Wiley, 2009) | **Normative reference**, reproduced as a compact table (`normative_gait.py`). Not subject-specific; any on-screen use credits the sources. |
 | Adaptive-frequency oscillator | Righetti, Buchli & Ijspeert, "Dynamic Hebbian learning in adaptive frequency oscillators," *Physica D* 216(2), 2006 | Standard published method, reimplemented from the equations. |
 | Multiplicative EKF, DLS IK, complementary Kalman fusion | Standard estimation/robotics techniques (Markley & Crassidis; Nakamura; Kalman) | Clean-room implementations; derivations in `math.md`. |

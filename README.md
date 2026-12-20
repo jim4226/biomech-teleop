@@ -1,83 +1,112 @@
 # biomech-teleop
 
-[![ci](https://github.com/jim4226/biomech-teleop/actions/workflows/ci.yml/badge.svg)](https://github.com/jim4226/biomech-teleop/actions/workflows/ci.yml)
+**How well can a filter track knee flexion between noisy pose measurements?**
+In one 45-second synthetic walk, the knee angle root mean square error (RMSE)
+was **3.06° for pose alone** and **0.50° for a Kalman filter** combining pose
+angles with angular rates from a simulated inertial measurement unit (IMU).
 
-A small, readable library that turns markerless human pose and wearable-IMU
-signals into filtered joint angles, gait phase, clinical joint angles and
-limit-clamped humanoid (Unitree H1-class) joint commands. It has a
-standard-library-only Python core, a header-only C++17 core with the same
-conventions, and an optional ROS 2 wrapper.
+**The demo and figure use synthetic data only.** No human recordings, real
+sensors or physical robot were used. This experiment tests the estimator under
+a specified noise model. It cannot establish accuracy in people.
 
-<p align="center">
-  <img src="demo/figures/fusion_knee.png" width="75%" alt="Pose + IMU fusion of a synthetic knee-angle signal: noisy pose samples, fused estimate and ground truth">
-</p>
+[Jaron Mohammed](CITATION.cff) developed the library with
+[Claude assistance](https://github.com/jim4226/biomech-teleop/commit/849f46ae7a9c463c69f7e15df713ecb03c6915c6).
+Alongside the [Python filter](python/biomech_teleop/pose_imu_fusion.py) and
+[offline demo](demo/run_pipeline.py), the library includes gait phase estimation,
+inverse kinematics and pose mapping for a humanoid model.
 
-*Synthetic data. The figure is produced by `demo/make_figures.py` from the same
-fixed-seed walking sequence the demo uses.*
-
-## Status
-
-- Everything runs on **synthetic data**: normative gait curves from the
-  literature plus fixed-seed sensor noise. No human recordings are included.
-- It has **not been run on a physical robot or real sensors**. The H1 arm
-  segment lengths are approximate round numbers, not the vendor URDF
-  (see `python/biomech_teleop/models/h1.py`).
-- The ROS 2 package is not built or tested in CI.
+[Data sources](docs/provenance.md) · [Equations](docs/math.md) · [Tests](python/tests) · [Cite](CITATION.cff) · [MIT license](LICENSE) · [![CI](https://github.com/jim4226/biomech-teleop/actions/workflows/ci.yml/badge.svg)](https://github.com/jim4226/biomech-teleop/actions/workflows/ci.yml)
 
 ## Quickstart
 
-Needs Python 3.8 or newer. The core has no runtime dependencies.
+Use Git and Python 3.8 or newer. The demo and 50 Python tests require no
+package installation or data download.
 
 ```bash
 git clone https://github.com/jim4226/biomech-teleop.git
 cd biomech-teleop
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
-
-python -m unittest discover -s python/tests     # 50 tests
-python demo/run_pipeline.py                     # end-to-end demo on synthetic data
+python3 demo/run_pipeline.py
+python3 -m unittest discover -s python/tests
 ```
 
-On a clean machine this took about 10 seconds in total (install about 4 s, tests
-about 1 s, demo about 1.5 s). The demo prints:
+The demo prints the errors above and writes `demo/data/pipeline_output.csv`.
+The CSV contains time in seconds, angles in radians, gait phase and cadence.
+A blank pose value means that no pose measurement was available at that time.
 
-```
-biomech-teleop  end-to-end pipeline  (SYNTHETIC data, seed fixed)
---------------------------------------------------------------
-IMU MEKF     thigh tilt RMSE        :   0.26 deg
-gait AFO     cadence true / est     :  114.0 /  113.0 spm   (err 1.04)
-pose+IMU     knee RMSE  pose-only    :   3.06 deg
-pose+IMU     knee RMSE  fused        :   0.50 deg  (84% better)
-gyro bias    true / est (rad/s)      : (0.03, -0.02, 0.015) / (0.0314, -0.0199, 0.0071)
---------------------------------------------------------------
-wrote demo/data/pipeline_output.csv
+## Results and limitations
+
+![Synthetic knee flexion from 20 to 26 seconds. The fused estimate follows the known curve between noisy pose samples.](demo/figures/fusion_knee.png)
+
+The [generator](demo/synthetic.py) adds noise and pose dropouts to
+[reference gait curves](python/biomech_teleop/normative_gait.py) after Perry &
+Burnfield (2010) and Winter (2009). It uses seed `20260722`. The knee rate comes
+from the derivative of the same reference curve, and the filter starts at the
+true angle. Both assumptions make this a controlled software test.
+
+The [pipeline](demo/run_pipeline.py) excludes the first four seconds from
+RMSE. It scores pose at the 1,114 available frames and fusion at all 8,199
+remaining 200 Hz samples. Restricting both to the same pose frames gives the
+same errors to two decimal places.
+
+<details>
+<summary>Check both errors at matching timestamps from the CSV</summary>
+
+Run this Python snippet from the repository root after the demo.
+
+```python
+import csv
+import math
+
+with open("demo/data/pipeline_output.csv", newline="") as f:
+    frames = [r for r in csv.DictReader(f) if float(r["t"]) > 4 and r["pose_knee_rad"]]
+
+for key in ("pose_knee_rad", "fused_knee_rad"):
+    errors = [float(r[key]) - float(r["knee_true_rad"]) for r in frames]
+    rmse = math.sqrt(sum(e * e for e in errors) / len(errors))
+    print(key, len(errors), f"{math.degrees(rmse):.2f}°")
 ```
 
-The z-axis gyro bias converges only partway: in sagittal-plane walking that
-axis is weakly observable, so the filter keeps a higher uncertainty there.
+</details>
+
+The estimated thigh tilt has an RMSE of 0.26°. The final cadence estimate is
+113.0 steps/min against a reference of 114.0. The z-axis gyro bias converges
+only partway because this motion provides little information about that axis.
+
+The [Unitree H1 model](python/biomech_teleop/models/h1.py) uses approximate
+arm lengths. The knee experiment does not test robot control or safety.
 
 ### Figures (optional)
 
+Use a virtual environment for the plotting dependencies. The last command
+regenerates the PNGs in `demo/figures/`.
+
 ```bash
-pip install -e ".[demo]"          # adds matplotlib and numpy
-python demo/make_figures.py       # rewrites demo/figures/*.png
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[demo]"
+python demo/make_figures.py
 ```
 
 ### C++ core (optional)
 
-Needs CMake 3.16 or newer and a C++17 compiler; no Eigen or other libraries.
+Use CMake 3.16 or newer and a C++17 compiler. The header-only core has no
+external library dependencies.
 
 ```bash
 cmake -S cpp -B cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build cpp/build -j
-ctest --test-dir cpp/build --output-on-failure   # prints "100% tests passed"
+(cd cpp/build && ctest --output-on-failure)
 ./cpp/build/biomech_demo
 ```
 
-The `Makefile` wraps these: `make test` (Python and C++ tests), `make demo`,
-`make figures`, `make cpp-demo`.
+The [Makefile](Makefile) provides `make test` (Python and C++ tests),
+`make demo`, `make figures` and `make cpp-demo`.
 
 ## Using the library
+
+For imports outside the demo, run `python -m pip install -e .` in an
+activated virtual environment. The optional figures setup already includes
+this install.
 
 ```python
 from biomech_teleop.imu_ekf import ImuEkf
@@ -146,9 +175,9 @@ Build instructions are in [`ros2/README.md`](ros2/README.md).
 
 ## Documentation
 
-- [`docs/architecture.md`](docs/architecture.md): how the pieces fit together
-- [`docs/math.md`](docs/math.md): derivations for the EKF, fusion, IK and oscillator
-- [`docs/provenance.md`](docs/provenance.md): what is synthetic, what comes from the literature
+- [Architecture and data flow](docs/architecture.md)
+- [Derivations for the EKF, fusion, IK and oscillator](docs/math.md)
+- [Provenance of the synthetic signals and gait curves](docs/provenance.md)
 
 ## References
 

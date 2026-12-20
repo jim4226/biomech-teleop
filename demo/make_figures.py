@@ -2,8 +2,8 @@
 
     python3 demo/make_figures.py
 
-Writes PNGs to demo/figures/. Every figure is generated from the deterministic
-SYNTHETIC dataset in synthetic.py and is labelled as such.
+Writes PNGs to demo/figures/. Three plots show the deterministic synthetic
+walk. The fourth shows the normative gait curves used to generate it.
 """
 
 from __future__ import annotations
@@ -115,25 +115,27 @@ def fig_gait(data, cap):
 
 
 def fig_fusion(data, cap):
-    fig, ax = plt.subplots(figsize=(7.2, 3.8))
+    fig, ax = plt.subplots(figsize=(7.2, 4))
     lo, hi = 20.0, 26.0
     m = [lo <= t <= hi for t in cap["t"]]
     ax.plot([cap["t"][i] for i in range(len(m)) if m[i]],
             [cap["knee_true"][i] for i in range(len(m)) if m[i]],
-            color=INK, lw=2, label="true knee flexion", zorder=3)
+            color=INK, lw=2, label="Ground truth", zorder=3)
     ax.plot([cap["t"][i] for i in range(len(m)) if m[i]],
             [cap["knee_fused"][i] for i in range(len(m)) if m[i]],
-            color=CY, lw=1.4, ls="--", label="pose+IMU fused", zorder=4)
+            color=CY, lw=1.4, ls="--", label="Pose + IMU", zorder=4)
     pm = [lo <= t <= hi for t in cap["pose_t"]]
     ax.scatter([cap["pose_t"][i] for i in range(len(pm)) if pm[i]],
                [cap["pose_knee"][i] for i in range(len(pm)) if pm[i]],
-               s=14, color=AMBER, alpha=0.7, label="markerless pose samples", zorder=2)
-    ax.set_ylabel("knee flexion (deg)"); ax.set_xlabel("time (s)")
-    ax.set_title("Pose + IMU fusion: noisy low-rate angle + high-rate rate -> smooth track")
-    ax.legend(loc="upper right", frameon=False, fontsize=9)
+               s=14, color=AMBER, alpha=0.7, label="Pose samples", zorder=2)
+    ax.set_ylabel("Knee flexion (°)")
+    ax.set_xlabel("Time (s)")
+    fig.suptitle("Estimating knee flexion during a synthetic walk", fontweight="bold")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, frameon=False, fontsize=9)
     ax.spines["top"].set_visible(False); ax.spines["right"].set_visible(False)
-    fig.text(0.01, 0.01, "SYNTHETIC data, fixed seed", fontsize=7, color=GREY)
-    fig.tight_layout(rect=[0, 0.03, 1, 1])
+    fig.text(0.5, 0.02, "SYNTHETIC DATA  ·  Normative gait after Perry & Burnfield (2010) and Winter (2009)",
+             ha="center", fontsize=8, color=INK)
+    fig.tight_layout(rect=[0, 0.05, 1, 1])
     fig.savefig(os.path.join(FIG, "fusion_knee.png")); plt.close(fig)
 
 
