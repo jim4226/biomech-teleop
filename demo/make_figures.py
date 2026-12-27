@@ -3,12 +3,14 @@
     python3 demo/make_figures.py
 
 Writes PNGs to demo/figures/. Three plots show the deterministic synthetic
-walk. The fourth shows the normative gait curves used to generate it.
+walk. The others show the reference curves and the benchmark results.
 """
 
 from __future__ import annotations
 
+import csv
 import math
+from statistics import mean
 import os
 import sys
 
@@ -135,6 +137,43 @@ def fig_fusion(data, cap):
     fig.savefig(os.path.join(FIG, "fusion_knee.png")); plt.close(fig)
 
 
+def fig_bias():
+    """Show all three estimators on the same two-second outage."""
+    source = os.path.join(os.path.dirname(__file__), "..", "docs", "knee-scores.csv")
+    with open(source, encoding="utf-8", newline="") as file:
+        rows = [r for r in csv.DictReader(file) if r["window"] == "during_gap"]
+    groups = [("gap", "No offset"), ("gap_plus_bias", "Steady positive"),
+              ("negative_bias", "Steady negative"), ("bias_reversal", "Sign reverses")]
+    methods = [("complementary_deg", "Simple blend", "#677886"),
+               ("kalman_deg", "Original Kalman", "#2e5086"),
+               ("bias_filter_deg", "Bias filter", "#007968")]
+    fig, ax = plt.subplots(figsize=(9, 4.8), dpi=160)
+    for i, (key, label, color) in enumerate(methods):
+        values = [mean(float(r[key]) for r in rows if r["scenario"] == name)
+                  for name, _ in groups]
+        heights = [j + 0.235 * (i - 1) for j in range(len(groups))]
+        ax.barh(heights, values, height=0.195, color=color, label=label)
+        for y, value in zip(heights, values):
+            ax.text(value + 0.06, y, f"{value:.2f}°", fontsize=9, color=INK, va="center")
+    ax.set_yticks(range(len(groups)), labels=[label for _, label in groups])
+    ax.set_xlim(0, 5.4)
+    ax.set_ylim(3.52, -0.52)
+    ax.set_xticks(range(6), labels=[f"{i}°" for i in range(6)])
+    ax.set_axisbelow(True)
+    ax.grid(axis="x", color="#dfebee", linewidth=0.7)
+    ax.tick_params(axis="both", length=0, pad=8, colors=INK)
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.legend(ncol=3, frameon=False, loc="lower left", bbox_to_anchor=(-0.016, 1.005))
+    fig.subplots_adjust(left=0.21, right=0.97, top=0.79, bottom=0.18)
+    fig.text(0.035, 0.92, "Knee angle error during a two-second camera gap",
+             fontsize=15, fontweight="bold", color=INK)
+    fig.text(0.035, 0.045, "Mean RMSE across 10 synthetic walks per condition. "
+             "The last two rows use fresh noise draws and a faster cadence.", fontsize=9, color=INK)
+    fig.savefig(os.path.join(FIG, "rate_bias.png"))
+    plt.close(fig)
+
+
 def fig_normative():
     fig, ax = plt.subplots(figsize=(7.2, 4.0))
     xs = [i / 100.0 for i in range(101)]
@@ -164,6 +203,7 @@ if __name__ == "__main__":
     fig_gait(data, cap)
     fig_fusion(data, cap)
     fig_normative()
+    fig_bias()
     print("wrote figures to", FIG)
     for f in sorted(os.listdir(FIG)):
         print("  ", f)

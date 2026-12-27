@@ -1,13 +1,15 @@
 # biomech-teleop
 
-**How well can a filter track knee flexion between noisy pose measurements?**
-In one 45-second synthetic walk, the knee angle root mean square error (RMSE)
-was **3.06° for pose alone** and **0.50° for a Kalman filter** combining pose
-angles with angular rates from a simulated inertial measurement unit (IMU).
+**When does a simpler knee tracker beat a Kalman filter?** On ten synthetic
+walks the original filter averaged **0.39°** of error at camera frames,
+compared with **0.72°** for a fixed blend of the same two sensors. When the
+camera went dark for two seconds with a steady rate offset, the ranking
+flipped. I added a filter that estimates the offset, then tested where it fails.
 
-**The demo and figure use synthetic data only.** No human recordings, real
-sensors or physical robot were used. This experiment tests the estimator under
-a specified noise model. It cannot establish accuracy in people.
+[Compare all six conditions](docs/benchmark.md) · [Inspect 200 rows of scores](docs/knee-scores.csv) · [Run it yourself](#quickstart)
+
+**All inputs in these tests are synthetic.** Every method starts at the
+first observed pose. Real-world accuracy and robot safety remain untested.
 
 [Jaron Mohammed](CITATION.cff) developed the library with
 [Claude assistance](https://github.com/jim4226/biomech-teleop/commit/849f46ae7a9c463c69f7e15df713ecb03c6915c6).
@@ -19,34 +21,60 @@ inverse kinematics and pose mapping for a humanoid model.
 
 ## Quickstart
 
-Use Git and Python 3.8 or newer. The demo and 50 Python tests require no
+Use Git and Python 3.8 or newer. The demos and Python tests require no
 package installation or data download.
 
 ```bash
-git clone https://github.com/jim4226/biomech-teleop.git
+git clone -b feat/fair-fusion-benchmark https://github.com/jim4226/biomech-teleop.git
 cd biomech-teleop
 python3 demo/run_pipeline.py
+python3 demo/benchmark.py
 python3 -m unittest discover -s python/tests
 ```
 
-The demo prints the errors above and writes `demo/data/pipeline_output.csv`.
+The pipeline runs a single synthetic walk and writes `demo/data/pipeline_output.csv`.
 The CSV contains time in seconds, angles in radians, gait phase and cadence.
 A blank pose value means that no pose measurement was available at that time.
 
-## Results and limitations
+The benchmark runs all six conditions and prints mean root mean square error
+(RMSE). Pass `--out scores.json` or `--csv scores.csv` to create a new file.
+The test suite regenerates every row and compares it to the published scores.
+
+## What changed the result?
+
+![During a simulated camera outage, the bias filter wins with steady offsets. The simple blend wins if the offset changes sign.](demo/figures/rate_bias.png)
+
+All columns give mean per-walk RMSE in degrees. Each row uses the same
+timestamps for all three estimators. Lower is better.
+
+| Scored interval | Simple blend | Original Kalman | Estimates bias |
+|---|---:|---:|---:|
+| Ordinary camera frames | 0.722 | **0.393** | 0.443 |
+| Camera gap with no added bias | 0.540 | **0.394** | 0.545 |
+| Camera gap with +0.02 rad/s bias | 2.019 | 4.733 | **0.547** |
+| Camera gap with −0.02 rad/s bias¹ | 1.312 | 4.236 | **0.386** |
+| Camera gap with a reversal at the start | **0.926** | 2.355 | 2.510 |
+
+¹ Both constant offsets apply throughout the walk. The last two rows use
+ten new seeds and a different cadence. Only the two seconds without camera
+frames are scored in the last four rows. The [full results](docs/benchmark.md)
+also cover late frames and the first second after the camera returns.
+
+`JointKalman` remains the default in the original demonstration. The optional
+`RateBiasFilter` can learn a constant offset from previous poses. A sudden
+change while the camera is unavailable breaks that assumption.
+
+## Reproduce the original walk
 
 ![Synthetic knee flexion from 20 to 26 seconds. The fused estimate follows the known curve between noisy pose samples.](demo/figures/fusion_knee.png)
 
 The [generator](demo/synthetic.py) adds noise and pose dropouts to
 [reference gait curves](python/biomech_teleop/normative_gait.py) after Perry &
-Burnfield (2010) and Winter (2009). It uses seed `20260722`. The knee rate comes
-from the derivative of the same reference curve, and the filter starts at the
-true angle. Both assumptions make this a controlled software test.
-
-The [pipeline](demo/run_pipeline.py) excludes the first four seconds from
-RMSE. It scores pose at the 1,114 available frames and fusion at all 8,199
-remaining 200 Hz samples. Restricting both to the same pose frames gives the
-same errors to two decimal places.
+Burnfield (2010) and Winter (2009). With seed `20260722`, the [pipeline](demo/run_pipeline.py)
+skips the first four seconds. Raw pose and the original filter score **3.06°**
+and **0.50°** on the same 1,114 camera frames. The original filter also
+scores **0.50°** across all 8,199 IMU ticks. The simulated knee rate is
+derived from the same reference curve used for scoring.
 
 <details>
 <summary>Check both errors at matching timestamps from the CSV</summary>

@@ -1,5 +1,8 @@
 """Check benchmark inputs and the comparison, without assuming a winner."""
 import copy
+import csv
+import io
+from pathlib import Path
 import math
 import os
 import sys
@@ -88,12 +91,31 @@ class TestReplay(unittest.TestCase):
         self.assertEqual(rows[7].pose, data["pose_knee"][0])
         self.assertEqual(rows[14].pose, data["pose_knee"][1])
 
+    def test_reproduce_published_scores(self):
+        # Compare all 200 rows, including unfavorable scenarios. Permit
+        # a few units of rounding across standard-library math platforms.
+        table = Path(__file__).resolve().parents[2] / "docs" / "knee-scores.csv"
+        out = io.StringIO()
+        benchmark.write_csv(benchmark.benchmark(), out)
+        actual = list(csv.reader(io.StringIO(out.getvalue())))
+        with table.open(encoding="utf-8", newline="") as f:
+            expected = list(csv.reader(f))
+        self.assertEqual(len(expected), 201)
+        self.assertEqual(len(actual), len(expected))
+        self.assertEqual(actual[0], expected[0])
+        for a, b in zip(actual[1:], expected[1:]):
+            self.assertEqual(a[:6], b[:6])
+            self.assertEqual(len(a), 10)
+            self.assertEqual(len(b), 10)
+            for x, y in zip(a[6:], b[6:]):
+                self.assertAlmostEqual(float(x), float(y), delta=0.00001, msg=str(b[:4]))
+
     def test_seed_set_is_explicit_and_reproducible(self):
         with self.assertRaises(ValueError):
             benchmark.benchmark([1, 1])
         with self.assertRaises(ValueError):
             benchmark.benchmark([])
-        self.assertEqual(benchmark.benchmark([17]), benchmark.benchmark([17]))
+        self.assertEqual(benchmark.benchmark([17], [18]), benchmark.benchmark([17], [18]))
 
 
 if __name__ == "__main__":

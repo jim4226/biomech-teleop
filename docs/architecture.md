@@ -73,7 +73,7 @@ Every module is standard-library only and unit-tested in `python/tests/`.
 |---|---|---|
 | `linalg` | 3-vectors, Hamilton quaternions (scalar-first, body→world), small row-major matrices with Gauss–Jordan inverse | `q_mul`, `q_from_rotvec`, `q_to_rotvec`, `q_rotate`, `q_to_matrix`, `inverse`, `symmetrize` |
 | `imu_ekf` | Multiplicative quaternion EKF: orientation + online gyro-bias, motion-adaptive accel noise, Joseph update | `ImuEkf.predict`, `.update_accel`, `.update_heading`, `.orientation`, `.euler_rpy`, `.attitude_sigma` |
-| `pose_imu_fusion` | Per-joint constant-velocity Kalman fusion of low-rate pose angle + high-rate IMU rate | `JointKalman.predict/update_angle/update_rate`, `MultiJointFusion` |
+| `pose_imu_fusion` | Per-joint Kalman fusion of pose and IMU data, with an optional constant-offset model | `JointKalman.predict/update_angle/update_rate`, `MultiJointFusion`, `RateBiasFilter.predict/update_angle` |
 | `kinematics` | Serial revolute chain: FK, geometric position Jacobian, damped-least-squares IK, Yoshikawa manipulability | `SerialChain.fk`, `.jacobian`, `.manipulability`, `.solve_ik`; `planar_arm` |
 | `gait` | Adaptive-frequency Hopf oscillator + DC-removal/amplitude-normalization front end for online gait phase & cadence | `AdaptiveOscillator.update`, `GaitPhaseEstimator.update`, `.phase`, `.cadence_spm`, `.stride_time_s` |
 | `goniometry` | Markerless clinical goniometry: knee/elbow flexion from landmarks, running 1σ repeatability, session peak ROM | `flexion_deg`, `clinical_angles`, `GoniometryTracker.update` |

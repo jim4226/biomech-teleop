@@ -1,24 +1,24 @@
 """Fuse low-rate markerless-pose joint angles with high-rate IMU angular rate.
 
-Markerless pose estimation gives an *absolute* joint angle that never drifts,
-but it is noisy, low-rate (camera frame rate), and laggy. A body-worn IMU gives
-a *smooth, high-rate* angular velocity, but integrating it drifts. They are
-complementary, and a small Kalman filter fuses them into an angle track that is
-simultaneously drift-free, low-latency, and smooth - the same complementary
-structure used in markerless + inertial motion capture.
+Pose provides a noisy absolute angle. Integrating a high-rate IMU signal
+can bridge camera gaps but accumulates offset errors. JointKalman estimates
+angle and rate. RateBiasFilter provides a separate option when the rate
+measurement has a near-constant offset. See docs/benchmark.md for cases
+where each model falls short.
 
-Each joint is a constant-velocity Kalman filter with state ``[θ, θ̇]``:
+JointKalman is a constant-velocity Kalman filter with state ``[θ, θ̇]``:
 
     predict:  x ← F x,  P ← F P Fᵀ + Q        F = [[1, dt], [0, 1]]
     pose:     z = θ,    H = [1, 0]            (absolute angle, low rate, noisy)
     gyro:     z = θ̇,   H = [0, 1]            (joint rate, high rate, smooth)
 
-The process noise ``Q`` is the standard continuous-white-noise-acceleration model
-so a single ``accel_noise`` parameter sets how hard the filter is allowed to turn.
+In the discrete acceleration model, ``accel_noise`` sets how strongly
+angular velocity is allowed to change over an interval.
 """
 
 from __future__ import annotations
 
+import math
 from typing import Dict, List, Sequence, Tuple
 
 
@@ -28,7 +28,7 @@ class JointKalman:
     def __init__(self, accel_noise: float = 40.0, init_angle: float = 0.0):
         self.x = [init_angle, 0.0]                 # [angle, rate]
         self.P = [[1.0, 0.0], [0.0, 1.0]]          # covariance
-        self.q_accel = accel_noise * accel_noise   # spectral density of angular accel
+        self.q_accel = accel_noise * accel_noise   # per-interval acceleration variance
 
     def predict(self, dt: float) -> None:
         if dt <= 0.0:
@@ -42,7 +42,7 @@ class JointKalman:
         p01 = p[0][1] + dt * p[1][1]
         p10 = p[1][0] + dt * p[1][1]
         p11 = p[1][1]
-        # + Q  (continuous white-noise acceleration)
+        # + Q  (one independent acceleration disturbance per interval)
         q = self.q_accel
         dt2 = dt * dt
         dt3 = dt2 * dt
@@ -94,6 +94,55 @@ class JointKalman:
     @property
     def rate(self) -> float:
         return self.x[1]
+
+
+class RateBiasFilter:
+    """Estimate an unwrapped angle (rad) and a constant rate offset (rad/s).
+
+    Initialize once from a valid pose. Predict with the measured average
+    angular rate over each elapsed interval. Call update_angle only if an
+    absolute pose was observed at the end of that interval.
+
+    Noise parameters are standard deviations. rate_noise describes the
+    interval rate measurement and bias_std is initial uncertainty about a
+    zero-mean constant bias. An abrupt change of bias violates this model.
+    """
+
+    def __init__(self, init_angle: float, *, angle_noise: float = math.radians(3),
+                 rate_noise: float = 0.05, bias_std: float = 0.05):
+        if not math.isfinite(init_angle):
+            raise ValueError("A finite initial pose is required")
+        if any(not math.isfinite(s) or s <= 0 for s in (angle_noise, rate_noise, bias_std)):
+            raise ValueError("Noise standard deviations must be finite and positive")
+        self.angle = init_angle
+        self.bias = 0.0
+        self._pose_var = angle_noise ** 2
+        self._rate_var = rate_noise ** 2
+        # A symmetric two-state covariance needs only three entries.
+        self._aa, self._ab, self._bb = self._pose_var, 0.0, bias_std ** 2
+
+    def predict(self, rate: float, dt: float) -> None:
+        """Advance through dt seconds. Positive bias means a high reading."""
+        if not math.isfinite(rate) or not math.isfinite(dt) or dt <= 0:
+            raise ValueError("Rate must be finite and dt must be finite and positive")
+        self.angle += (rate - self.bias) * dt
+        # F = [[1, -dt], [0, 1]]. Only the rate measurement adds noise.
+        self._aa += dt * (dt * (self._bb + self._rate_var) - 2 * self._ab)
+        self._ab -= dt * self._bb
+
+    def update_angle(self, angle: float) -> None:
+        """Use the angle residual to correct both angle and rate bias."""
+        if not math.isfinite(angle):
+            raise ValueError("A finite pose is required")
+        innovation = angle - self.angle
+        variance = self._aa + self._pose_var
+        ka, kb = self._aa / variance, self._ab / variance
+        self.angle += ka * innovation
+        self.bias += kb * innovation
+        # Scalar measurement update, avoiding subtraction for the small
+        # posterior angle variance after a long camera gap.
+        self._bb -= kb * self._ab
+        self._aa, self._ab = ka * self._pose_var, kb * self._pose_var
 
 
 class MultiJointFusion:

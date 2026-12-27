@@ -385,11 +385,10 @@ the synthetic generator, where `cadence_true_spm = stride_hz · 120`.
 
 Source: `python/biomech_teleop/pose_imu_fusion.py`.
 
-Markerless pose gives an **absolute** joint angle that never drifts but is noisy,
-low-rate (camera frame rate), and laggy. A body-worn IMU gives a **smooth,
-high-rate** angular velocity, but integrating it drifts. Each joint is fused with
-a small constant-velocity Kalman filter that is simultaneously drift-free,
-low-latency, and smooth.
+A camera supplies a low-rate angle estimate. Its measurements can arrive
+late or go missing. An IMU supplies higher-rate angular velocities but an
+offset accumulates during integration. The two filters below make different
+assumptions about that offset.
 
 ### 4.1 State and prediction
 
@@ -408,9 +407,9 @@ F   =   │ 1  dt │        x ← F x
         └       ┘
 ```
 
-The process noise is the standard **continuous white-noise acceleration (CWNA)**
-model — angular acceleration is treated as a white spectrum of density
-`q_accel = accel_noise²`:
+The filter models one independent acceleration disturbance over each
+interval. Its variance is `q_accel = accel_noise²`. Multiplying this variance
+by the outer product of `[dt²/2, dt]` gives the process covariance.
 
 ```
         ┌                        ┐
@@ -438,23 +437,33 @@ asynchronous: `predict(dt)` is driven off the high-rate stream, `update_angle`
 and `update_rate` are applied whenever a pose frame or IMU sample arrives
 (`MultiJointFusion` dispatches named joints across both).
 
-### 4.3 Why fusing beats either alone
+### 4.3 How a rate offset changes the comparison
 
-The two sensors are complementary in the frequency domain:
+Integrating a constant rate error `b` over `t` seconds adds `b × t` radians.
+A pose measurement can correct an angle without correcting the rate that
+drives the next prediction. See the [paired runs](benchmark.md) for how
+that affects error before, during and after missing camera frames.
 
-* **IMU rate alone** must be integrated to yield an angle; any bias or noise
-  integrates into unbounded **drift**. It carries the high-frequency, low-latency
-  content.
-* **Pose angle alone** is drift-free but **noisy, laggy, and low-rate** — it
-  carries the low-frequency, absolute content.
+### 4.4 Optional angle and bias filter
 
-The Kalman filter propagates the state with the smooth high-rate rate between
-pose frames (low latency, high output rate) while the absolute pose measurement
-continually re-anchors the angle level (no drift). The result tracks the true
-angle at the IMU rate with the pose sensor's long-term accuracy — better than
-either input on its own. The bundled `demo/run_pipeline.py` quantifies this
-against the synthetic ground truth (fused vs pose-only knee RMSE), excluding a
-warm-up window for filter lock-in.
+`RateBiasFilter` estimates the unwrapped angle and a constant rate offset.
+Initialize the angle from the first available pose, the offset at zero and
+the covariance at `diag(angle_noise², bias_std²)`. For each IMU interval use
+the observed mean rate `u` and the new interval length `dt` in seconds.
+
+```
+x = [θ, b]ᵀ
+F = [[1, −dt], [0, 1]]
+x ← F x + [u dt, 0]ᵀ
+P ← F P Fᵀ + diag((rate_noise dt)², 0)
+```
+
+An absolute pose observes `H = [1, 0]`. The angle innovation also estimates
+bias through the off-diagonal covariance. No pose means no new information
+about the offset. The demo averages the two rate samples that bound an
+interval. Consecutive averages share a sample, so the independent-noise
+model is approximate. The synthetic benchmark tests angle errors only.
+It does not calibrate prediction intervals.
 
 ---
 
@@ -480,5 +489,5 @@ noted above.
 | AFO | `coupling` (ε) | `3.0` | drive coupling / learning rate |
 | AFO | `substeps` | `4` | Euler sub-steps per update |
 | AFO | `dc_tau` | `1.0` | s, DC-removal time constant |
-| Fusion | `accel_noise` | `40.0` | √spectral density, ang. accel |
+| Fusion | `accel_noise` | `40.0` | per-interval angular acceleration standard deviation |
 | Fusion | pose / rate noise | `0.05` / `0.02` | rad / rad·s⁻¹, 1σ |
