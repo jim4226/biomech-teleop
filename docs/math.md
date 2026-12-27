@@ -465,6 +465,26 @@ interval. Consecutive averages share a sample, so the independent-noise
 model is approximate. The synthetic benchmark tests angle errors only.
 It does not calibrate prediction intervals.
 
+### 4.5 Optional innovation monitor
+
+`InnovationResetFilter` runs the same angle and offset equations on two
+histories. For each valid pose after initialization, form the active
+filter's normalized innovation before updating it.
+
+```
+zᵢ = (poseᵢ − θᵢ⁻) / √(Pᵢ⁻[0, 0] + angle_noise²)
+T  = |z₁ + … + z₈| / √8
+```
+
+The temporary history starts at the first observation of a block and
+assimilates the next seven. If `T ≥ 3.5`, it supplies the active state
+and covariance for the current output and subsequent predictions.
+Otherwise the original history continues. Either way a new block begins
+at the next observed pose. The signed sum targets persistent errors in
+one direction. Alternating large errors can cancel. The
+[protocol](recovery-protocol.md) describes the assumptions, and the
+[results](recovery.md) include false resets caused by temporary camera error.
+
 ---
 
 ## Parameter defaults quick reference

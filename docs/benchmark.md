@@ -86,6 +86,10 @@ Pose means raw pose on camera rows, last observation on the other rows.
 
 [All per-seed errors and sample counts](knee-scores.csv) · [Estimator equations](math.md#44-optional-angle-and-bias-filter) · [Reproduction tests](../python/tests/test_knee_replay.py)
 
+The [next experiment](recovery.md) tracks recovery for ten seconds after
+the camera returns. It compares two restart rules with the original
+estimators on fresh seeds. Run it separately with `python demo/recovery.py`.
+
 ## Limits
 
 The reference and the synthetic rate come from the same curve. No human

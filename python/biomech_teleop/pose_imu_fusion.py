@@ -3,8 +3,9 @@
 Pose provides a noisy absolute angle. Integrating a high-rate IMU signal
 can bridge camera gaps but accumulates offset errors. JointKalman estimates
 angle and rate. RateBiasFilter provides a separate option when the rate
-measurement has a near-constant offset. See docs/benchmark.md for cases
-where each model falls short.
+measurement has a near-constant offset. InnovationResetFilter is an opt-in
+experiment for persistent disagreement after a change. See docs/benchmark.md
+and docs/recovery.md for cases where each model falls short.
 
 JointKalman is a constant-velocity Kalman filter with state ``[θ, θ̇]``:
 
@@ -130,6 +131,15 @@ class RateBiasFilter:
         self._aa += dt * (dt * (self._bb + self._rate_var) - 2 * self._ab)
         self._ab -= dt * self._bb
 
+    def normalized_innovation(self, angle: float) -> float:
+        """Return a signed pose residual in predicted standard deviations.
+
+        Call before update_angle. This query leaves the state unchanged.
+        """
+        if not math.isfinite(angle):
+            raise ValueError("A finite pose is required")
+        return (angle - self.angle) / math.sqrt(self._aa + self._pose_var)
+
     def update_angle(self, angle: float) -> None:
         """Use the angle residual to correct both angle and rate bias."""
         if not math.isfinite(angle):
@@ -143,6 +153,61 @@ class RateBiasFilter:
         # posterior angle variance after a long camera gap.
         self._bb -= kb * self._ab
         self._aa, self._ab = ka * self._pose_var, kb * self._pose_var
+
+
+class InnovationResetFilter:
+    """Opt-in angle and rate-bias estimator with a short-history fallback.
+
+    Check disjoint blocks of eight observed poses following initialization.
+    Sustained signed disagreement promotes the filter started on the block's
+    first pose. A consistent camera error can also trigger this heuristic.
+    Prediction alone can never detect a change. See docs/recovery-protocol.md.
+    """
+
+    BLOCK_SIZE = 8
+    THRESHOLD = 3.5
+
+    def __init__(self, init_angle: float, *, angle_noise: float = math.radians(3),
+                 rate_noise: float = 0.05, bias_std: float = 0.05):
+        self._noise = dict(angle_noise=angle_noise, rate_noise=rate_noise, bias_std=bias_std)
+        self._active = RateBiasFilter(init_angle, **self._noise)
+        self._recent = None
+        self._count = 0
+        self._total = 0.0
+
+    @property
+    def angle(self) -> float:
+        return self._active.angle
+
+    @property
+    def bias(self) -> float:
+        return self._active.bias
+
+    def predict(self, rate: float, dt: float) -> None:
+        """Propagate both histories using the same interval mean rate."""
+        self._active.predict(rate, dt)
+        if self._recent is not None:
+            self._recent.predict(rate, dt)
+
+    def update_angle(self, angle: float) -> bool:
+        """Assimilate one observed angle. Return True only on a restart."""
+        self._total += self._active.normalized_innovation(angle)
+        self._active.update_angle(angle)
+        if self._recent is None:
+            self._recent = RateBiasFilter(angle, **self._noise)
+        else:
+            self._recent.update_angle(angle)
+        self._count += 1
+        if self._count < self.BLOCK_SIZE:
+            return False
+
+        restart = abs(self._total) / math.sqrt(self.BLOCK_SIZE) >= self.THRESHOLD
+        if restart:
+            self._active = self._recent
+        self._recent = None
+        self._count = 0
+        self._total = 0.0
+        return restart
 
 
 class MultiJointFusion:

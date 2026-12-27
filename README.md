@@ -8,6 +8,12 @@ flipped. I added a filter that estimates the offset, then tested where it fails.
 
 [Compare all six conditions](docs/benchmark.md) · [Inspect 200 rows of scores](docs/knee-scores.csv) · [Run it yourself](#quickstart)
 
+**After the camera returns**, can a tracker tell that the offset changed?
+In a [separate recovery test](docs/recovery.md), monitoring camera residuals
+reduced three-second RMSE by 31.5% to 53.8% against the fixed-offset filter.
+The simple blend still won every reversal trial in that window. A temporary
+camera error fooled the monitor on 23 of 24 walks.
+
 **All inputs in these tests are synthetic.** Every method starts at the
 first observed pose. Real-world accuracy and robot safety remain untested.
 
@@ -39,6 +45,11 @@ A blank pose value means that no pose measurement was available at that time.
 The benchmark runs all six conditions and prints mean root mean square error
 (RMSE). Pass `--out scores.json` or `--csv scores.csv` to create a new file.
 The test suite regenerates every row and compares it to the published scores.
+
+Run `python3 demo/recovery.py` separately for the five-method comparison
+on 24 fresh walks. The [pre-run protocol](docs/recovery-protocol.md)
+defines the thresholds. The [recovery timeline](docs/recovery.md) and
+[per-seed results](docs/recovery-scores.csv) include the failures.
 
 ## What changed the result?
 
@@ -161,7 +172,7 @@ print(gait.cadence_spm)
 |---|---|---|
 | `linalg` | 3-vectors, Hamilton quaternions, small dense matrices | `q_mul`, `q_from_rotvec`, `inverse` |
 | `imu_ekf` | multiplicative quaternion EKF (orientation + gyro bias) | `ImuEkf.predict/update_accel/update_heading` |
-| `pose_imu_fusion` | per-joint Kalman fusion of pose angle + IMU rate | `JointKalman`, `MultiJointFusion` |
+| `pose_imu_fusion` | per-joint pose and IMU fusion, optional bias estimation and recovery | `JointKalman`, `MultiJointFusion`, `RateBiasFilter`, `InnovationResetFilter` |
 | `kinematics` | serial-chain FK, geometric Jacobian, DLS IK | `SerialChain.solve_ik`, `.manipulability` |
 | `gait` | adaptive-frequency oscillator for gait phase and cadence | `AdaptiveOscillator`, `GaitPhaseEstimator` |
 | `goniometry` | clinical joint flexion from pose landmarks, with a noise floor | `clinical_angles`, `GoniometryTracker` |
@@ -184,7 +195,7 @@ wearable IMU     ─┘          ├── adaptive oscillator ──► gait ph
 
 ```
 python/biomech_teleop/   Python core (standard library only)
-python/tests/            50 unit tests against synthetic ground truth
+python/tests/            analytical tests and synthetic replay checks
 cpp/include/biomech/     header-only C++17 core (linalg, EKF, IK, gait oscillator)
 cpp/tests/, cpp/src/     C++ test harness and demo
 demo/                    synthetic data generator, end-to-end pipeline, figure script

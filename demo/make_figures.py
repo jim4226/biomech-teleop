@@ -174,6 +174,49 @@ def fig_bias():
     plt.close(fig)
 
 
+def fig_recovery():
+    """Compare equal one-second windows, with separate panels for the controls."""
+    source = os.path.join(os.path.dirname(__file__), "..", "docs", "recovery-scores.csv")
+    with open(source, encoding="utf-8", newline="") as file:
+        rows = [r for r in csv.DictReader(file) if r["window"].startswith("back_")]
+    panels = (("onset", "Rate offset flips at gap onset"),
+              ("midway", "Rate offset flips halfway through"),
+              ("steady", "Rate offset stays constant"),
+              ("pose_error", "Camera is 6° high for one second"))
+    methods = (("fixed_deg", "Fixed offset", "#435776", "o", "-", 6),
+               ("simple_deg", "Simple blend", "#b45a16", "s", "--", 4),
+               ("monitor_deg", "Innovation monitor", "#007968", "D", "-", 3))
+    fig, axes = plt.subplots(2, 2, figsize=(10, 6.7), dpi=160, sharex=True, sharey=True)
+    for ax, (condition, title) in zip(axes.flat, panels):
+        bins = [[r for r in rows if r["condition"] == condition and r["window"] == f"back_{i:02d}"]
+                for i in range(10)]
+        ax.axvspan(0, 3, color="#eef3f7", zorder=0)
+        for key, label, color, marker, style, size in methods:
+            values = [mean(float(r[key]) for r in group) for group in bins]
+            ax.plot([i + 0.5 for i in range(10)], values, lw=1.9, color=color, ls=style,
+                    marker=marker, markersize=size, markerfacecolor="white" if size == 6 else color,
+                    label=label)
+        ax.set_title(title, loc="left", pad=9, fontweight="bold")
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, 5.6)
+        ax.set_xticks(range(0, 11, 2))
+        ax.set_yticks(range(6), labels=[f"{i}°" for i in range(6)])
+        ax.tick_params(length=0, pad=5)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", color="#dce4eb", linewidth=0.7)
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+    fig.subplots_adjust(left=0.065, right=0.975, top=0.765, bottom=0.17, hspace=0.37, wspace=0.13)
+    fig.text(0.04, 0.935, "Knee angle error after the camera returns", fontsize=16, fontweight="bold")
+    axes[0, 0].legend(ncol=3, loc="lower left", bbox_to_anchor=(0.03, 0.84),
+                      bbox_transform=fig.transFigure, frameon=False)
+    fig.text(0.52, 0.085, "Seconds since the two-second outage ended", ha="center", fontsize=10)
+    fig.text(0.04, 0.029, "Each point averages one-second RMSE across 24 synthetic walks. "
+             "Shading marks the first three seconds. Lower is better.", fontsize=9)
+    fig.savefig(os.path.join(FIG, "recovery.png"))
+    plt.close(fig)
+
+
 def fig_normative():
     fig, ax = plt.subplots(figsize=(7.2, 4.0))
     xs = [i / 100.0 for i in range(101)]
@@ -204,6 +247,7 @@ if __name__ == "__main__":
     fig_fusion(data, cap)
     fig_normative()
     fig_bias()
+    fig_recovery()
     print("wrote figures to", FIG)
     for f in sorted(os.listdir(FIG)):
         print("  ", f)
