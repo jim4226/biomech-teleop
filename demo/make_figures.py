@@ -22,7 +22,7 @@ from biomech_teleop import linalg as la               # noqa: E402
 from biomech_teleop import normative_gait as ng       # noqa: E402
 from biomech_teleop.imu_ekf import ImuEkf             # noqa: E402
 from biomech_teleop.gait import GaitPhaseEstimator    # noqa: E402
-from biomech_teleop.pose_imu_fusion import JointKalman  # noqa: E402
+from knee_replay import replay  # noqa: E402
 
 import synthetic  # noqa: E402
 
@@ -43,24 +43,20 @@ def _capture(duration=45.0):
     ekf = ImuEkf(gyro_noise=0.02, gyro_bias_noise=1e-4, accel_noise=0.4)
     ekf.init_from_accel(data["accel"][0])
     gait = GaitPhaseEstimator(freq_hz0=0.8)
-    kf = JointKalman(accel_noise=80.0, init_angle=data["knee_true"][0])
-    pose_idx = 0
+    estimates = replay(data["t"], data["knee_rate_imu"], data["pose_t"], data["pose_knee"])
     cap = {"t": [], "pitch_true": [], "pitch_est": [], "bias_est": [],
            "freq": [], "phase": [], "knee_true": [], "knee_fused": [],
            "pose_t": [], "pose_knee": []}
-    for i, t in enumerate(data["t"]):
+    for i, row in enumerate(estimates):
+        t = data["t"][i]
         ekf.predict(data["gyro"][i], dt)
         ekf.update_accel(data["accel"][i])
-        kf.predict(dt)
-        kf.update_rate(data["knee_rate_imu"][i], noise=0.05)
-        if pose_idx < len(data["pose_t"]) and abs(data["pose_t"][pose_idx] - t) < 0.5 * dt:
-            pk = data["pose_knee"][pose_idx]
-            if pk is not None:
-                kf.update_angle(pk, noise=math.radians(3.0))
-                cap["pose_t"].append(t)
-                cap["pose_knee"].append(math.degrees(pk))
-            pose_idx += 1
-        gait.update(kf.angle, dt)
+        if row.fused is None:
+            continue
+        if row.pose is not None:
+            cap["pose_t"].append(t)
+            cap["pose_knee"].append(math.degrees(row.pose))
+        gait.update(row.fused, dt)
         cap["t"].append(t)
         cap["pitch_true"].append(math.degrees(data["thigh_pitch_true"][i]))
         cap["pitch_est"].append(math.degrees(ekf.euler_rpy()[1]))
@@ -68,7 +64,7 @@ def _capture(duration=45.0):
         cap["freq"].append(gait.frequency_hz)
         cap["phase"].append(gait.phase)
         cap["knee_true"].append(math.degrees(data["knee_true"][i]))
-        cap["knee_fused"].append(math.degrees(kf.angle))
+        cap["knee_fused"].append(math.degrees(row.fused))
     return data, cap
 
 
