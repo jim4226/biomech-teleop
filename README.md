@@ -6,13 +6,19 @@ compared with **0.72°** for a fixed blend of the same two sensors. When the
 camera went dark for two seconds with a steady rate offset, the ranking
 flipped. I added a filter that estimates the offset, then tested where it fails.
 
-[Compare all six conditions](docs/benchmark.md) · [Inspect 200 rows of scores](docs/knee-scores.csv) · [Run it yourself](#quickstart)
+[Replay a camera dropout](https://jim4226.github.io/jim4226/biomech-teleop/) · [Compare all six conditions](docs/benchmark.md) · [Inspect 200 rows of scores](docs/knee-scores.csv) · [Run it yourself](#quickstart)
 
 **After the camera returns**, can a tracker tell that the offset changed?
 In a [separate recovery test](docs/recovery.md), monitoring camera residuals
 reduced three-second RMSE by 31.5% to 53.8% against the fixed-offset filter.
 The simple blend still won every reversal trial in that window. A temporary
 camera error fooled the monitor on 23 of 24 walks.
+
+**What if the camera is wrong?** In a [new paired test](docs/camera-return.md)
+on 24 fresh walks with both signs of the rate offset, a one-second camera
+shift triggered restarts on **47/48 runs** with that monitor and **4/48**
+with a new guard. The guard reacted more slowly to genuine reversals at
+the start of the outage. The simple blend still won those first three seconds.
 
 **All inputs in these tests are synthetic.** Every method starts at the
 first observed pose. Real-world accuracy and robot safety remain untested.
@@ -31,7 +37,7 @@ Use Git and Python 3.8 or newer. The demos and Python tests require no
 package installation or data download.
 
 ```bash
-git clone -b feat/fair-fusion-benchmark https://github.com/jim4226/biomech-teleop.git
+git clone -b feat/camera-return-evidence https://github.com/jim4226/biomech-teleop.git
 cd biomech-teleop
 python3 demo/run_pipeline.py
 python3 demo/benchmark.py
@@ -50,6 +56,10 @@ Run `python3 demo/recovery.py` separately for the five-method comparison
 on 24 fresh walks. The [pre-run protocol](docs/recovery-protocol.md)
 defines the thresholds. The [recovery timeline](docs/recovery.md) and
 [per-seed results](docs/recovery-scores.csv) include the failures.
+
+Run `python3 demo/return_test.py` for the opt-in camera-return guard and
+three controls. [All 384 rows](docs/camera-return-scores.csv) include the
+simultaneous faults and persistent camera shift.
 
 ## What changed the result?
 
